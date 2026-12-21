@@ -1,4 +1,4 @@
-class_name PlayerCharacter
+class_name RFSCLPlayerCharacter
 extends CharacterBody3D
 
 # DEV TOOLS TO REMOVE LATER WHENEVER I FEEL LIKE IT
@@ -30,7 +30,14 @@ func _noclip_move(delta: float) -> void:
 # END OF DEV TOOLS SECTION
 
 var spawn_position:= Vector3(0, 5, 0)
+var profile_id := ""
+var controller_peer_id := 0
+var loaded_skill_profile_id := ""
+@onready var role_switch_wheel: RoleSwitchWheel = %RoleSwitchWheel
 @export var selected_class := "Farmer"
+var role_switch_open := false
+var role_switch_previous_mouse_mode := Input.MOUSE_MODE_CAPTURED
+var role_switch_previous_mouse_position := Vector2i.ZERO
 
 @export var look_sensitivity : float = 0.006
 @export var jump_vel := 6.0
@@ -80,6 +87,7 @@ func _get_move_speed() -> float:
 	return sprint_speed if Input.is_action_pressed("sprint") else walk_speed
 
 func _ready():
+	NetworkManager.role_ownership_changed.connect(_refresh_role_switch_list)
 	call_deferred("_deferred_ready")
 
 func _deferred_ready():
@@ -89,37 +97,140 @@ func _deferred_ready():
 	
 	var data = ROLE_DATA[selected_class]
 	apply_role($Role, data)
+	_restore_skill_profile()
 	
 	print("role script: ", $Role.get_script())
 	print("role has unhandled input: ", $Role.has_method("_unhandled_input"))
 	
-	if is_multiplayer_authority():
-		position = spawn_position
-		%Camera3D.make_current()
-		
-		for child in %WorldModel.find_children("*", "VisualInstance3D"):
-			child.set_layer_mask_value(1, false)
-			child.set_layer_mask_value(2, true)
-	else:
-		$BuildingWheelLayer.visible = false
-		$ColorRect.visible = false
+	position = spawn_position
+	_update_control_state()
+	_refresh_role_switch_list()
 	
 	# call tree ui ready cause its no autocalled
 	$SkillTreeLayer/SkillTreeUI._ready()
 
+func _restore_skill_profile() -> void:
+	if profile_id.is_empty() or loaded_skill_profile_id == profile_id:
+		return
+	if not GameSession.has_skill_profile(profile_id, selected_class):
+		loaded_skill_profile_id = profile_id
+		return
+	for child in $Role.get_children():
+		if child is SkillTree:
+			child.restore_save_state(
+				self,
+				$Role,
+				GameSession.get_skill_profile(profile_id, selected_class)
+			)
+			loaded_skill_profile_id = profile_id
+			return
+
+func save_skill_profile() -> void:
+	if not is_locally_controlled() or profile_id.is_empty():
+		return
+	for child in $Role.get_children():
+		if child is SkillTree:
+			var profile: Dictionary = child.get_save_state()
+			GameSession.set_skill_profile(profile_id, selected_class, profile)
+			NetworkManager.submit_class_profile(profile_id, selected_class, profile)
+			return
+
 func _enter_tree() -> void:
-	print("enter tree, name: ", name, " to_int: ", name.to_int())
-	var id = name.to_int()
-	if id > 0:
-		set_multiplayer_authority(id)
-		$StateSync.set_multiplayer_authority(id)
+	if controller_peer_id == 0 and name.is_valid_int():
+		controller_peer_id = name.to_int()
+	set_multiplayer_authority(controller_peer_id if controller_peer_id > 0 else 1, true)
+
+func is_locally_controlled() -> bool:
+	return controller_peer_id > 0 and controller_peer_id == multiplayer.get_unique_id()
+
+func set_controller(peer_id: int, new_profile_id: String = "") -> void:
+	if controller_peer_id != peer_id:
+		velocity = Vector3.ZERO
+	controller_peer_id = peer_id
+	if not new_profile_id.is_empty():
+		profile_id = new_profile_id
+	set_multiplayer_authority(peer_id if peer_id > 0 else 1, true)
+	_update_control_state()
+	if is_locally_controlled():
+		_restore_skill_profile()
+
+func _update_control_state() -> void:
+	var local_control := is_locally_controlled()
+	%Camera3D.current = local_control
+	$BuildingWheelLayer.visible = local_control
+	$SkillTreeLayer.visible = local_control
+	$RoleSwitchLayer.visible = local_control
+	if not local_control:
+		$ColorRect.visible = false
+	for child in %WorldModel.find_children("*", "VisualInstance3D"):
+		child.set_layer_mask_value(1, not local_control)
+		child.set_layer_mask_value(2, local_control)
+	$Role.on_control_changed(local_control)
+	_refresh_role_switch_list()
+
+func _refresh_role_switch_list() -> void:
+	role_switch_wheel.set_roles(_get_available_roles())
+
+func _open_role_switch_wheel() -> void:
+	var available_roles := _get_available_roles()
+	if available_roles.is_empty():
+		return
+	role_switch_open = true
+	role_switch_previous_mouse_mode = Input.get_mouse_mode()
+	role_switch_previous_mouse_position = Vector2i(get_viewport().get_mouse_position())
+	role_switch_wheel.set_roles(available_roles)
+	role_switch_wheel.selected_role = ""
+	role_switch_wheel.visible = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	Input.warp_mouse(Vector2i(role_switch_wheel.get_wheel_center()))
+
+func _close_role_switch_wheel(commit_selection: bool) -> void:
+	if not role_switch_open:
+		return
+	var selected_role := role_switch_wheel.selected_role
+	role_switch_open = false
+	role_switch_wheel.visible = false
+	Input.set_mouse_mode(role_switch_previous_mouse_mode)
+	if role_switch_previous_mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		Input.warp_mouse(role_switch_previous_mouse_position)
+	if commit_selection and not selected_role.is_empty():
+		NetworkManager.request_role_possession.rpc_id(1, selected_role)
+
+func _get_available_roles() -> PackedStringArray:
+	var available_roles := PackedStringArray()
+	for class_name_str in SaveService.VALID_CLASSES:
+		for node in get_tree().get_nodes_in_group(&"Player"):
+			if (
+				node is RFSCLPlayerCharacter
+				and node.selected_class == class_name_str
+				and node.controller_peer_id == 0
+			):
+				available_roles.append(class_name_str)
+				break
+	return available_roles
+
+func _update_role_switch_selection() -> void:
+	var mouse_position := get_viewport().get_mouse_position()
+	role_switch_wheel.select_from_direction(mouse_position - role_switch_wheel.get_wheel_center())
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
+	if not is_locally_controlled():
 		return
 	
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
 		_toggle_noclip()
+	elif event is InputEventKey and event.keycode == KEY_TAB:
+		if event.pressed and not event.echo:
+			_open_role_switch_wheel()
+		elif not event.pressed:
+			_close_role_switch_wheel(true)
+		get_viewport().set_input_as_handled()
+		return
+	elif role_switch_open:
+		if event is InputEventMouseMotion:
+			_update_role_switch_selection()
+		get_viewport().set_input_as_handled()
+		return
 	
 	if event.is_action_pressed("menu"):
 		var skill_ui = $SkillTreeLayer/SkillTreeUI
@@ -207,7 +318,7 @@ func _handle_underwater_physics(delta) -> void:
 		velocity.y = lerp(velocity.y, -swim_up_speed, 8.0 * delta)
 
 func _physics_process(delta):
-	if not is_multiplayer_authority():
+	if not is_locally_controlled():
 		return
 	
 	if noclip:
@@ -271,5 +382,5 @@ func apply_role(role_node: Node, data: RoleData) -> void:
 	role_node.add_child(skill_tree)
 
 func _process(delta) -> void:
-	if is_multiplayer_authority():
+	if is_locally_controlled():
 		$Role._process(delta)

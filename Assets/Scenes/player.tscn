@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://dow2cxcl477n0" path="res://Assets/Scenes/building_wheel.tscn" id="6_w3t24"]
 [ext_resource type="Script" uid="uid://c3in4bfxkxhgo" path="res://Assets/Scripts/skill_tree_UI.gd" id="10_u0ysh"]
 [ext_resource type="Script" uid="uid://cp5im10ij6321" path="res://Assets/Scripts/skill_nodes.gd" id="11_2vgkr"]
+[ext_resource type="Script" path="res://Assets/Scripts/role_switch_wheel.gd" id="12_role_switch"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_t1xgp"]
 height = 2.0551758
@@ -143,3 +144,17 @@ horizontal_scroll_mode = 0
 [node name="SkillNodes" type="Control" parent="SkillTreeLayer/SkillTreeUI/SkillTreeContainer" unique_id=773787788]
 layout_mode = 2
 script = ExtResource("11_2vgkr")
+
+[node name="RoleSwitchLayer" type="CanvasLayer" parent="."]
+
+[node name="RoleSwitchWheel" type="Control" parent="RoleSwitchLayer"]
+visible = false
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("12_role_switch")

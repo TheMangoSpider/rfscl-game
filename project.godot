@@ -22,6 +22,8 @@ config/icon="res://icon.svg"
 [autoload]
 
 NetworkManager="*uid://dvcx5kbh8t2hx"
+GameSession="*res://Assets/Scripts/game_session.gd"
+SaveService="*res://Assets/Scripts/save_service.gd"
 HSessions="*uid://bieh2rxxahuu2"
 GDSync="*uid://c5knfrsu7nic0"
 LevelInfo="*uid://c3scxmol2qy17"

@@ -63,7 +63,7 @@ metadata/_custom_type_script = "uid://b3yr5h34wxyx4"
 script = ExtResource("1_4357x")
 player_scene = ExtResource("3_5080c")
 customer_scene = ExtResource("20_cun2r")
-customer_item_pool = Array[String](["Rock", "Wood", "Fish", "Wheat"])
+customer_item_pool = Array[String](["Fish Sandwich"])
 customer_spawn_points = Array[Vector3]([Vector3(-4.8562655, 3.2699194, -12.847491)])
 
 [node name="Environment" type="Node3D" parent="." unique_id=1826780119]
@@ -162,6 +162,17 @@ offset_left = -40.0
 offset_bottom = 23.0
 grow_horizontal = 0
 text = "Money: 0"
+
+[node name="MoneyNeededLabel" type="Label" parent="Control"]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 12.0
+offset_right = 150.0
+offset_bottom = 38.0
+horizontal_alignment = 1
+text = "Money needed $1"
 
 [node name="TimeLabel" type="Label" parent="Control" unique_id=798686805]
 unique_name_in_owner = true

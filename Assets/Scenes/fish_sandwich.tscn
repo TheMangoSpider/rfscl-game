@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Assets/Scripts/pickupable.gd" id="1_pickupable"]
+
+[sub_resource type="StandardMaterial3D" id="BreadMaterial"]
+albedo_color = Color(0.72, 0.43, 0.19, 1)
+
+[sub_resource type="StandardMaterial3D" id="FishMaterial"]
+albedo_color = Color(0.34, 0.27, 0.16, 1)
+
+[sub_resource type="BoxMesh" id="BreadMesh"]
+material = SubResource("BreadMaterial")
+size = Vector3(0.7, 0.16, 0.45)
+
+[sub_resource type="BoxMesh" id="FishMesh"]
+material = SubResource("FishMaterial")
+size = Vector3(0.55, 0.16, 0.38)
+
+[sub_resource type="BoxShape3D" id="SandwichShape"]
+size = Vector3(0.7, 0.4, 0.45)
+
+[node name="FishSandwich" type="RigidBody3D"]
+collision_mask = 5
+script = ExtResource("1_pickupable")
+item_name = "Fish Sandwich"
+
+[node name="BottomBread" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.08, 0)
+mesh = SubResource("BreadMesh")
+
+[node name="Fish" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.24, 0)
+mesh = SubResource("FishMesh")
+
+[node name="TopBread" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.4, 0)
+mesh = SubResource("BreadMesh")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.24, 0)
+shape = SubResource("SandwichShape")
+
+[node name="Label3D" type="Label3D" parent="."]
+position = Vector3(0, 0.75, 0)
+visible = false
+billboard = 1
+text = "E"

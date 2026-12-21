@@ -19,7 +19,7 @@ func _ready() -> void:
 	call_deferred("_setup_preview")
 
 func _process(delta: float) -> void:
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	super._process(delta)
 	
@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 		preview_tile.visible = false
 
 func _unhandled_input(event):
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	super._unhandled_input(event)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -61,8 +61,17 @@ func _unhandled_input(event):
 				place_tile()
 
 func _setup_preview():
+	if not get_parent().is_locally_controlled() or is_instance_valid(preview_tile):
+		return
 	preview_tile = farm_tile_preview_scene.instantiate()
 	get_tree().current_scene.add_child(preview_tile)
+
+func on_control_changed(is_local: bool) -> void:
+	if is_local:
+		_setup_preview()
+	elif is_instance_valid(preview_tile):
+		preview_tile.queue_free()
+		preview_tile = null
 
 func place_tile():
 	if not preview_tile.visible:

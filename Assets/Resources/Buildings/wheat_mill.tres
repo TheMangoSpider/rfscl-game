@@ -8,8 +8,11 @@
 [resource]
 script = ExtResource("3_n40th")
 building_name = "Wheat Mill"
-description = "Turns wheat into grain"
+description = "Bread"
 color = Color(0.50928617, 0.50928617, 0.50928617, 1)
+recipe = Dictionary[String, int]({
+"Wood": 2
+})
 tub_scene = ExtResource("4_0nynd")
 finished_scene = ExtResource("1_4wdr3")
 icon = ExtResource("2_secax")

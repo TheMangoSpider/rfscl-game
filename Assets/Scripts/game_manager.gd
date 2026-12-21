@@ -4,21 +4,28 @@ extends Node
 
 @export var player_scene: PackedScene
 @export var customer_scene: PackedScene
-@export var customer_item_pool: Array[String] = ["Rock", "Wood", "Fish", "Wheat"]
+@export var customer_item_pool: Array[String] = ["Fish Sandwich"]
 @export var customer_spawn_points: Array[Vector3] = []
 @export var customer_spawn_radius := 80.0
 @export var customer_start_cooldown := 10.0
 @export var customer_end_surge_duration := 30.0
 @export var customer_end_surge_interval := 4.0
+@export var customer_order_time_limit := 60.0
+@export var order_reward := 20
+@export var daily_money_goal := 1
 @onready var spawner: MultiplayerSpawner = $MultiplayerSpawner
 @onready var directional_light: DirectionalLight3D = $Environment/DirectionalLight3D
 @onready var customer_spawn_ground: StaticBody3D = $Map/terrain1/StaticBody3D
 
 var time_remaining = day_length
-var money:= 0
 var customer_spawn_timer := 0.0
 var customer_spawn_index := 0
 var end_surge_active := false
+var shop_transition_started := false
+var day_finalized := false
+var day_earnings := 0
+var orders_served := 0
+var orders_missed := 0
 
 const SUNSET_PITCH := PI / 24.0
 const EAST_YAW := PI / 2.0
@@ -46,16 +53,20 @@ func _ready() -> void:
 			push_error("GameManager needs a customer scene to spawn orders.")
 		if customer_spawn_points.is_empty():
 			push_error("GameManager needs at least one customer spawn point.")
-		multiplayer.peer_connected.connect(_spawn_player)
-		for id in NetworkManager.selected_classes:
-			_spawn_player(id)
+		for class_name_str in SaveService.VALID_CLASSES:
+			_spawn_player_for_class(class_name_str)
 	refresh_order_list()
+	_update_money_display()
+	_update_day_progress()
 
 func _process(delta: float) -> void:
 	if multiplayer.is_server():
 		time_remaining = maxf(time_remaining - delta, 0.0)
 		if time_remaining > 0.0:
 			_update_customer_spawning(delta)
+		elif not shop_transition_started:
+			_finish_day()
+			return
 		if Engine.get_process_frames() % 60 == 0:
 			sync_time.rpc(time_remaining)
 	else:
@@ -83,7 +94,7 @@ func _update_customer_spawning(delta: float) -> void:
 
 	var active_orders := 0
 	for node in get_tree().get_nodes_in_group(&"Customers"):
-		if node is Customer and not node.served:
+		if node is Customer and not node.served and not node.expired:
 			active_orders += 1
 
 	if customer_spawn_index > 0 and not in_end_surge:
@@ -105,8 +116,57 @@ func _update_customer_spawning(delta: float) -> void:
 
 	var customer_name = "Customer_%04d" % customer_spawn_index
 	customer_spawn_index += 1
-	spawner.spawn(["customer", customer_name, customer_item_pool, spawn_point])
+	spawner.spawn([
+		"customer",
+		customer_name,
+		customer_item_pool,
+		spawn_point,
+		customer_order_time_limit
+	])
 	customer_spawn_timer = customer_end_surge_interval if in_end_surge else _get_customer_spawn_interval(active_orders + 1)
+
+func record_order_served() -> bool:
+	if not multiplayer.is_server() or shop_transition_started:
+		return false
+	orders_served += 1
+	day_earnings += order_reward
+	sync_day_progress.rpc(day_earnings, orders_served, orders_missed)
+	return true
+
+func record_order_missed() -> void:
+	if not multiplayer.is_server() or day_finalized:
+		return
+	orders_missed += 1
+	sync_day_progress.rpc(day_earnings, orders_served, orders_missed)
+
+func _finish_day() -> void:
+	if shop_transition_started:
+		return
+	shop_transition_started = true
+	for node in get_tree().get_nodes_in_group(&"Customers"):
+		if node is Customer and not node.served and not node.expired:
+			node.expire_order.rpc()
+	day_finalized = true
+
+	var run_failed := day_earnings < daily_money_goal
+	NetworkManager.enter_shop({
+		"served": orders_served,
+		"missed": orders_missed,
+		"earned": day_earnings,
+		"goal": daily_money_goal,
+		"run_failed": run_failed
+	})
+
+@rpc("authority", "call_local")
+func sync_day_progress(earnings: int, served: int, missed: int) -> void:
+	day_earnings = earnings
+	orders_served = served
+	orders_missed = missed
+	_update_day_progress()
+	refresh_order_list()
+
+func _update_day_progress() -> void:
+	%MoneyNeededLabel.text = "Money needed $%d" % maxi(daily_money_goal - day_earnings, 0)
 
 func _get_random_customer_spawn_position() -> Variant:
 	var center: Vector3 = customer_spawn_points.pick_random()
@@ -140,20 +200,41 @@ func refresh_order_list() -> void:
 	var order_text := "Active Orders:\n"
 	var order_number := 1
 	for node in get_tree().get_nodes_in_group(&"Customers"):
-		if node is Customer and not node.served and not node.needed_item.is_empty():
+		if (
+			node is Customer
+			and not node.served
+			and not node.expired
+			and not node.needed_item.is_empty()
+		):
 			var color_hex = node.order_color.to_html(false)
-			order_text += "[color=#%s]#%d %s[/color]\n" % [color_hex, order_number, node.needed_item]
+			order_text += "[color=#%s]#%d %s (%ds)[/color]\n" % [
+				color_hex,
+				order_number,
+				node.needed_item,
+				ceili(node.order_time_remaining)
+			]
 			order_number += 1
 	%OrdersLabel.text = order_text.strip_edges()
 
-func _spawn_player(id: int):
-	var class_name_str = NetworkManager.selected_classes.get(id, "")
-	if class_name_str == "":
-		print("no class selected for: ", id)
-		return
+func _spawn_player_for_class(class_name_str: String) -> void:
+	var controller_peer_id := 0
+	for peer_id in NetworkManager.selected_classes:
+		if NetworkManager.selected_classes[peer_id] == class_name_str:
+			controller_peer_id = peer_id
+			break
+	var profile_id: String = NetworkManager.get_role_profile_id(class_name_str)
+	if controller_peer_id > 0:
+		profile_id = NetworkManager.profile_ids.get(controller_peer_id, "")
 	var pos = spawn_positions[spawn_index % spawn_positions.size()]
 	spawn_index += 1
-	spawner.spawn(["player", id, class_name_str, pos])
+	spawner.spawn([
+		"player",
+		"Player_" + class_name_str,
+		class_name_str,
+		pos,
+		profile_id,
+		controller_peer_id
+	])
 
 
 func _spawn_player_func(data: Array) -> Node:
@@ -163,24 +244,25 @@ func _spawn_player_func(data: Array) -> Node:
 			customer.name = data[1]
 			customer.item_pool = data[2]
 			customer.position = data[3]
+			customer.order_time_limit = data[4]
 			return customer
 		"player":
-			var id = data[1]
+			var player_name: String = data[1]
 			var class_name_str = data[2]
 			var pos = data[3]
 			var player = player_scene.instantiate()
-			player.name = str(id)
+			player.name = player_name
 			player.selected_class = class_name_str
 			player.spawn_position = pos
+			player.profile_id = data[4]
+			player.controller_peer_id = data[5]
 			return player
 		_:
 			push_error("Unsupported multiplayer spawn data: " + str(data))
 			return null
 
-@rpc("authority", "call_local")
-func add_cash(amt: int):
-	money += amt
-	%Label.text = "Money = " + str(money)
+func _update_money_display() -> void:
+	%Label.text = "Money: " + str(GameSession.money)
 
 @rpc("authority", "call_local")
 func sync_time(t: float):

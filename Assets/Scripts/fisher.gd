@@ -15,7 +15,7 @@ func _ready() -> void:
 	equip_tool(tools[active_tool])
 
 func _process(delta: float) -> void:
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	super._process(delta)
 	if is_charging:
@@ -23,7 +23,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event):
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	super._unhandled_input(event)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:

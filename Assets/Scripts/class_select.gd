@@ -5,7 +5,11 @@ func _ready() -> void:
 	_refresh_ui()
 
 func on_class_selected(class_name_str: String):
-	NetworkManager.claim_class.rpc(class_name_str)
+	var profile_id := SaveService.get_local_profile_id()
+	if profile_id.is_empty():
+		push_error("Cannot claim a class without a local player profile ID.")
+		return
+	NetworkManager.claim_class(class_name_str, profile_id)
 
 func _refresh_ui():
 	# update buttons to show which classes are taken
@@ -23,4 +27,4 @@ func on_ready_pressed():
 	var my_class = NetworkManager.selected_classes.get(multiplayer.get_unique_id())
 	if not my_class:
 		return # select a class to start obvi
-	NetworkManager.start_game.rpc()
+	NetworkManager.begin_game()

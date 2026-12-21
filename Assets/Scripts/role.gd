@@ -7,6 +7,7 @@ var tools : Array[Tool] = []
 var active_tool : int = 0
 var tool_node: Node3D
 var held_item: Node3D
+var crafting := false
 var last_highlighted: Node = null
 
 var _initialized := false
@@ -17,8 +18,11 @@ func _ready() -> void:
 	
 	tools.append(hand)
 
+func on_control_changed(_is_local: bool) -> void:
+	pass
+
 func _process(delta: float) -> void:
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	if Input.is_action_just_pressed("switch"):
 		swap_tool()
@@ -37,12 +41,13 @@ func _process(delta: float) -> void:
 		last_highlighted = target
 
 func _unhandled_input(event):
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	if event.is_action_pressed("interact"):
-		print("interact pressed, target: ", get_raycast_target())
 		var target = get_raycast_target()
-		if target is Pickupable:
+		if target is Pickupable and get_parent().selected_class == "Chef" and held_item:
+			NetworkManager.request_fish_sandwich.rpc_id(1, get_path(), target.get_path())
+		elif target is Pickupable:
 			pickup(target)
 		elif target is Crop and target.curr_stage >= target.growth_stages.size() - 1 and not target.harvested:
 			request_harvest.rpc_id(1, target.get_path())
@@ -55,7 +60,7 @@ func _is_request_from_player() -> bool:
 	var sender_id = multiplayer.get_remote_sender_id()
 	if sender_id == 0:
 		sender_id = multiplayer.get_unique_id()
-	return get_parent().name == str(sender_id)
+	return get_parent().controller_peer_id == sender_id
 
 @rpc("any_peer", "call_local")
 func request_harvest(crop_path: NodePath) -> void:
@@ -81,7 +86,7 @@ func sync_harvest(crop_path: NodePath) -> void:
 	crop_result.global_position = crop_position
 	crop.harvested = true
 	crop.queue_free()
-	_do_pickup(get_parent().name, crop_result.get_path())
+	_do_pickup(get_parent().get_path(), crop_result.get_path())
 
 func _interact():
 	tools[active_tool].use()
@@ -110,16 +115,16 @@ func equip_tool(tool: Tool) -> void:
 
 func pickup(pickupable: Pickupable) -> void:
 	var pickupable_path = pickupable.get_path() if pickupable else ^""
-	_do_pickup.rpc(get_parent().name, pickupable_path)
+	_do_pickup.rpc(get_parent().get_path(), pickupable_path)
 
 @rpc("any_peer", "call_local")
-func _do_pickup(player_id: String, pickupable_path: NodePath):
-	print("do_pickup called, player_id: ", player_id, " pickupable_path: ", pickupable_path)
-	var player = get_tree().current_scene.get_node(player_id)
+func _do_pickup(player_path: NodePath, pickupable_path: NodePath):
+	var player = get_tree().current_scene.get_node_or_null(player_path)
+	if not player is RFSCLPlayerCharacter:
+		return
 	var role = player.get_node("Role")
 	var pickupable = get_node_or_null(pickupable_path)
 	var item_holder = role.get_node("%ItemHolder")
-	print("player: ", player, " role: ", role, " pickupable: ", pickupable)
 	
 	#ensure that label is gone
 	if pickupable:
@@ -151,7 +156,11 @@ func get_raycast_target() -> Node:
 	var result = space.intersect_ray(ray)
 	#print("raw hit: ", result.get("collider", "nothing"))
 	#print("raycast result: ", result)
-	if result and (result.collider is Pickupable or result.collider is Crop or result.collider is Customer):
+	if result and (
+		result.collider is Pickupable
+		or result.collider is Crop
+		or result.collider is Customer
+	):
 		#print("hit: ", result.collider.name, " is pickupable: ", result.collider is Pickupable)
 		return result.collider
 	return null

@@ -22,7 +22,7 @@ func _ready() -> void:
 	call_deferred("_setup_preview")
 
 func _process(delta: float) -> void:
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	super._process(delta)
 	# tile placement highlight
@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 		preview_tile.visible = false
 
 func _unhandled_input(event):
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled():
 		return
 	if event.is_action_pressed("interact") and tools[active_tool] is HammerTool:
 		if %BuildingWheel.visible:
@@ -69,16 +69,15 @@ func build():
 	var building = %BuildingWheel.selected
 	if not building:
 		return
-	var tile = build_base_scene.instantiate()
-	tile.change_color(building.color)
-	get_tree().current_scene.add_child(tile)
-	tile.global_position = preview_tile.global_position
-	tile.recipe = building.recipe
-	tile.finished_scene = building.finished_scene
-	tile.init()
+	NetworkManager.request_building_placement.rpc_id(
+		1,
+		get_parent().get_path(),
+		building.resource_path,
+		preview_tile.global_position
+	)
 
 func _setup_preview():
-	if not get_parent().is_multiplayer_authority():
+	if not get_parent().is_locally_controlled() or is_instance_valid(preview_tile):
 		return
 	
 	preview_tile = build_tile_preview_scene.instantiate()
@@ -87,3 +86,10 @@ func _setup_preview():
 	decal.size = Vector3(tile_size, 10.0, tile_size)
 	var shape = preview_tile.get_node("Area3D/CollisionShape3D")
 	shape.shape.size = Vector3(tile_size, 0.1, tile_size)
+
+func on_control_changed(is_local: bool) -> void:
+	if is_local:
+		_setup_preview()
+	elif is_instance_valid(preview_tile):
+		preview_tile.queue_free()
+		preview_tile = null
