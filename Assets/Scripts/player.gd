@@ -1,4 +1,33 @@
+class_name PlayerCharacter
 extends CharacterBody3D
+
+# DEV TOOLS TO REMOVE LATER WHENEVER I FEEL LIKE IT
+
+# NO CLIP CODE ALSO USED NEAR THE TOP OF _physics_process and _unhandled_input
+@export var noclip_speed := 25.0
+@export var noclip_fast_mult := 3.0
+var noclip := false
+
+func _toggle_noclip() -> void:
+	noclip = not noclip
+	velocity = Vector3.ZERO
+	$CollisionShape3D.set_deferred("disabled", noclip)
+	print("noclip: ", noclip)
+
+func _noclip_move(delta: float) -> void:
+	var input_dir = Input.get_vector("left", "right", "forward", "back")
+	var dir = %Camera3D.global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
+	if Input.is_action_pressed("jump"):
+		dir.y += 1.0
+	if Input.is_key_pressed(KEY_CTRL):
+		dir.y -= 1.0
+	var speed = noclip_speed
+	if Input.is_action_pressed("sprint"):
+		speed *= noclip_fast_mult
+	global_position += dir.normalized() * speed * delta
+	velocity = Vector3.ZERO
+
+# END OF DEV TOOLS SECTION
 
 var spawn_position:= Vector3(0, 5, 0)
 @export var selected_class := "Farmer"
@@ -36,6 +65,7 @@ var headbob_time := 0.0
 @export var uncapped_air_accel := 15.0
 
 @export var underwater: ColorRect
+var in_water := false
 
 var wish_dir := Vector3.ZERO
 
@@ -87,6 +117,9 @@ func _enter_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
+	
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+		_toggle_noclip()
 	
 	if event.is_action_pressed("menu"):
 		var skill_ui = $SkillTreeLayer/SkillTreeUI
@@ -167,9 +200,18 @@ func _handle_underwater_physics(delta) -> void:
 	# vertical stuff
 	if Input.is_action_pressed("jump"):
 		velocity.y = lerp(velocity.y, swim_up_speed, 8.0 * delta)
+		if not underwater.visible:
+			velocity.y = maxf(velocity.y, jump_vel)
+	
+	if Input.is_action_pressed("crouch"):
+		velocity.y = lerp(velocity.y, -swim_up_speed, 8.0 * delta)
 
 func _physics_process(delta):
 	if not is_multiplayer_authority():
+		return
+	
+	if noclip:
+		_noclip_move(delta)
 		return
 	
 	var input_dir = Input.get_vector("left", "right", "forward", "back").normalized()
@@ -180,7 +222,7 @@ func _physics_process(delta):
 			self.velocity.y = jump_vel
 		_handle_ground_physics(delta)
 	else:
-		if underwater.visible:
+		if in_water:
 			_handle_underwater_physics(delta)
 		else:
 			_handle_air_physics(delta)

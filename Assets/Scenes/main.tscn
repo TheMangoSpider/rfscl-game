@@ -24,6 +24,8 @@
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fjbi6"]
 sky_horizon_color = Color(0.64625, 0.65575, 0.67075, 1)
 ground_horizon_color = Color(0.64625, 0.65575, 0.67075, 1)
+sun_angle_max = 6.0
+sun_curve = 0.12
 
 [sub_resource type="Sky" id="Sky_43bpn"]
 sky_material = SubResource("ProceduralSkyMaterial_fjbi6")
@@ -33,6 +35,13 @@ background_mode = 2
 sky = SubResource("Sky_43bpn")
 tonemap_mode = 2
 glow_enabled = true
+glow_intensity = 1.2
+glow_strength = 1.1
+glow_bloom = 0.08
+glow_hdr_threshold = 0.25
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_uwc6k"]
+size = Vector3(1000, 10, 1000)
 
 [sub_resource type="Resource" id="Resource_ccmul"]
 script = ExtResource("8_ccmul")
@@ -53,6 +62,9 @@ metadata/_custom_type_script = "uid://b3yr5h34wxyx4"
 [node name="Main" type="Node3D" unique_id=507080638]
 script = ExtResource("1_4357x")
 player_scene = ExtResource("3_5080c")
+customer_scene = ExtResource("20_cun2r")
+customer_item_pool = Array[String](["Rock", "Wood", "Fish", "Wheat"])
+customer_spawn_points = Array[Vector3]([Vector3(-4.8562655, 3.2699194, -12.847491)])
 
 [node name="Environment" type="Node3D" parent="." unique_id=1826780119]
 
@@ -60,8 +72,10 @@ player_scene = ExtResource("3_5080c")
 environment = SubResource("Environment_pyxgo")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="Environment" unique_id=642336567]
-transform = Transform3D(-0.866024, -0.433016, 0.250001, 0, 0.499998, 0.866026, -0.500003, 0.749999, -0.43301, -22, 101, 4)
-light_energy = 0.25
+transform = Transform3D(-0.8660239, -0.43301567, 0.2500004, 0, 0.49999797, 0.86602616, -0.50000304, 0.7499993, -0.43301004, -22, 101, 4)
+light_energy = 0.4
+light_color = Color(1, 0.9, 0.72, 1)
+light_angular_distance = 1.5
 shadow_enabled = true
 
 [node name="Map" type="Node3D" parent="." unique_id=1522615066]
@@ -78,8 +92,14 @@ input_ray_pickable = false
 transform = Transform3D(1.0035434, 0, 0, 0, 1.0035434, 0, 0, 0, 1.0035434, 0, 0, 0)
 shape = ExtResource("2_e7jsf")
 
+[node name="BelowMapCatcher" type="StaticBody3D" parent="Map" unique_id=848810512]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -71.836075, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Map/BelowMapCatcher" unique_id=1012740033]
+shape = SubResource("BoxShape3D_uwc6k")
+
 [node name="Water" parent="." unique_id=1602249835 instance=ExtResource("4_bxpsk")]
-transform = Transform3D(268.35822, 0, 0, 0, 57.94575, 0, 0, 0, 407.9344, 0.14654541, 1.5258789e-05, -0.03918457)
+transform = Transform3D(268.35822, 0, 0, 0, 57.94575, 0, 0, 0, 407.9344, 0.06385803, 0.0001373291, -0.030395508)
 
 [node name="Fish" parent="." unique_id=525937421 instance=ExtResource("7_cm4kb")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.651566, -7.439433, -6.2350316)
@@ -88,25 +108,25 @@ drop = ExtResource("7_qscjt")
 toolType = SubResource("Resource_ccmul")
 
 [node name="Rock" parent="." unique_id=74819402 instance=ExtResource("6_jn1ar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.804776, -13.468501)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.853912, 4.6368265, -64.86581)
 health = 1
 drop = ExtResource("8_mmcat")
 toolType = SubResource("Resource_ps118")
 
 [node name="Tree" parent="." unique_id=121466357 instance=ExtResource("8_jn1ar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.804776, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.853912, 4.6368265, -51.39731)
 health = 1
 drop = ExtResource("9_gqqgi")
 toolType = SubResource("Resource_mmcat")
 
 [node name="Tree2" parent="." unique_id=1119581286 instance=ExtResource("8_jn1ar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.432373, 3.2202833, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90.286285, 5.052334, -51.39731)
 health = 1
 drop = ExtResource("9_gqqgi")
 toolType = SubResource("Resource_0er3b")
 
 [node name="Tree3" parent="." unique_id=1865243873 instance=ExtResource("8_jn1ar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.192113, 2.7085598, -17.207466)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -68.04602, 4.5406103, -68.604774)
 health = 1
 drop = ExtResource("9_gqqgi")
 toolType = SubResource("Resource_mmcat")
@@ -115,20 +135,15 @@ toolType = SubResource("Resource_mmcat")
 spawn_path = NodePath("..")
 
 [node name="SeedPacket" parent="." unique_id=660474151 instance=ExtResource("13_ps118")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.949547, 7.512583, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.86718, 5.185465, -74.62683)
 growth_stages = Array[PackedScene]([ExtResource("14_43wm7"), ExtResource("15_jiurh"), ExtResource("16_rmhnv")])
 growth_time = 1.0
 result = ExtResource("17_jiurh")
 
 [node name="tree_drop" parent="." unique_id=314150267 instance=ExtResource("9_gqqgi")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.288834, 6.4429235, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.275322, 8.274974, -9.663055)
 
-[node name="Customer" parent="." unique_id=914859413 instance=ExtResource("20_cun2r")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8562655, 3.2699194, -12.847491)
-collision_mask = 5
-item_pool = Array[String](["Rock"])
-
-[node name="Control" type="Control" parent="." unique_id=1097117570]
+[node name="Control" type="Control" parent="." unique_id=2106942837]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -137,7 +152,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Label" type="Label" parent="Control" unique_id=993847310]
+[node name="Label" type="Label" parent="Control" unique_id=1107615152]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 1
@@ -146,4 +161,32 @@ anchor_right = 1.0
 offset_left = -40.0
 offset_bottom = 23.0
 grow_horizontal = 0
-text = "Money = 0"
+text = "Money: 0"
+
+[node name="TimeLabel" type="Label" parent="Control" unique_id=798686805]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -40.0
+offset_bottom = 23.0
+grow_horizontal = 0
+
+[node name="OrdersLabel" type="RichTextLabel" parent="Control"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -270.0
+offset_top = 45.0
+offset_right = -10.0
+offset_bottom = 220.0
+grow_horizontal = 0
+mouse_filter = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+text = "Active Orders:"

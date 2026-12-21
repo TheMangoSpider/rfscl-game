@@ -11,9 +11,13 @@ func _ready() -> void:
 	super._ready()
 	equip_tool(tools[active_tool])
 
+
 func _unhandled_input(event):
 	if not get_parent().is_multiplayer_authority():
 		return
+	
+	super._unhandled_input(event)
+	
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			tools[active_tool].use()

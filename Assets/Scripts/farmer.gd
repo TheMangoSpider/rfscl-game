@@ -68,11 +68,10 @@ func place_tile():
 	if not preview_tile.visible:
 		return
 	if preview_tile.deplant:
-		preview_tile.curr_tile.queue_free()
+		if preview_tile.curr_tile:
+			request_remove_tile.rpc_id(1, preview_tile.curr_tile.get_path())
 		return
-	var tile = farm_tile_scene.instantiate()
-	get_tree().current_scene.add_child(tile)
-	tile.global_position = preview_tile.global_position
+	request_place_tile.rpc_id(1, preview_tile.global_position)
 
 func try_plant():
 	if plant_cooldown > 0:
@@ -81,10 +80,66 @@ func try_plant():
 	for area in feet_area.get_overlapping_areas():
 		var tile = area.get_parent()
 		if tile is FarmTile and not tile.is_planted:
-			tile.plant(held_item)
-			held_item.uses -= 1
+			request_plant.rpc_id(1, tile.get_path())
 			plant_cooldown = plant_rate
-			if held_item.uses <= 0:
-				held_item.queue_free()
-				held_item = null
 			break
+
+@rpc("any_peer", "call_local")
+func request_place_tile(tile_position: Vector3) -> void:
+	if not multiplayer.is_server() or not _is_request_from_player():
+		return
+	if get_parent().global_position.distance_to(tile_position) > 12.0:
+		return
+	var tile_name = "FarmTile_%d_%d" % [roundi(tile_position.x), roundi(tile_position.z)]
+	if get_tree().current_scene.has_node(NodePath(tile_name)):
+		return
+	sync_place_tile.rpc(tile_position, tile_name)
+
+@rpc("authority", "call_local")
+func sync_place_tile(tile_position: Vector3, tile_name: String) -> void:
+	if get_tree().current_scene.has_node(NodePath(tile_name)):
+		return
+	var tile = farm_tile_scene.instantiate()
+	tile.name = tile_name
+	get_tree().current_scene.add_child(tile)
+	tile.global_position = tile_position
+
+@rpc("any_peer", "call_local")
+func request_remove_tile(tile_path: NodePath) -> void:
+	if not multiplayer.is_server() or not _is_request_from_player():
+		return
+	var tile = get_tree().current_scene.get_node_or_null(tile_path)
+	if not tile is FarmTile or tile.get_parent() != get_tree().current_scene:
+		return
+	if get_parent().global_position.distance_to(tile.global_position) > 12.0:
+		return
+	sync_remove_tile.rpc(tile_path)
+
+@rpc("authority", "call_local")
+func sync_remove_tile(tile_path: NodePath) -> void:
+	var tile = get_tree().current_scene.get_node_or_null(tile_path)
+	if tile is FarmTile:
+		tile.queue_free()
+
+@rpc("any_peer", "call_local")
+func request_plant(tile_path: NodePath) -> void:
+	if not multiplayer.is_server() or not _is_request_from_player():
+		return
+	var tile = get_tree().current_scene.get_node_or_null(tile_path)
+	if not tile is FarmTile or tile.is_planted or not held_item is SeedPacket:
+		return
+	if get_parent().global_position.distance_to(tile.global_position) > 2.5:
+		return
+	sync_plant.rpc(tile_path)
+
+@rpc("authority", "call_local")
+func sync_plant(tile_path: NodePath) -> void:
+	var tile = get_tree().current_scene.get_node_or_null(tile_path)
+	var seed = held_item as SeedPacket
+	if not tile is FarmTile or tile.is_planted or not seed:
+		return
+	tile.plant(seed)
+	seed.uses -= 1
+	if seed.uses <= 0:
+		seed.queue_free()
+		held_item = null

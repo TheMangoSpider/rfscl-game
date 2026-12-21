@@ -8,6 +8,7 @@ extends Area3D
 var curr_stage := 0
 var time_since_last_growth := 0.0
 var stage_instance: Node3D
+var harvested := false
 
 func _ready() -> void:
 	show_stage(curr_stage)
@@ -21,13 +22,21 @@ func show_stage(stage: int):
 @onready var mesh = $MeshInstance3D
 
 func _process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
 	if curr_stage >= growth_stages.size() - 1:
 		return #fully grown
 	time_since_last_growth += delta
 	if time_since_last_growth >= growth_time:
 		time_since_last_growth = 0.0
-		curr_stage += 1
-		show_stage(curr_stage)
+		sync_growth_stage.rpc(curr_stage + 1)
+
+@rpc("authority", "call_local")
+func sync_growth_stage(stage: int) -> void:
+	if stage <= curr_stage or stage >= growth_stages.size():
+		return
+	curr_stage = stage
+	show_stage(curr_stage)
 
 # Destructor
 func _notification(what):

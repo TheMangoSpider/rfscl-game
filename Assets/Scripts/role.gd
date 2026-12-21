@@ -44,18 +44,44 @@ func _unhandled_input(event):
 		var target = get_raycast_target()
 		if target is Pickupable:
 			pickup(target)
-		elif target is Crop and target.curr_stage >= target.growth_stages.size() - 1:
-			var crop_result = target.result.instantiate()
-			crop_result.name = "harvest " + str(randi())
-			get_tree().current_scene.add_child(crop_result)
-			crop_result.global_position = target.global_position
-			target.queue_free()
-			await get_tree().process_frame
-			pickup(crop_result)
+		elif target is Crop and target.curr_stage >= target.growth_stages.size() - 1 and not target.harvested:
+			request_harvest.rpc_id(1, target.get_path())
 		elif target is Customer and held_item:
 			target.sell(held_item)
 	if event.is_action_pressed("drop") && held_item:
 		pickup(null)
+
+func _is_request_from_player() -> bool:
+	var sender_id = multiplayer.get_remote_sender_id()
+	if sender_id == 0:
+		sender_id = multiplayer.get_unique_id()
+	return get_parent().name == str(sender_id)
+
+@rpc("any_peer", "call_local")
+func request_harvest(crop_path: NodePath) -> void:
+	if not multiplayer.is_server() or not _is_request_from_player():
+		return
+	var crop = get_tree().current_scene.get_node_or_null(crop_path)
+	if not crop is Crop or crop.harvested or crop.curr_stage < crop.growth_stages.size() - 1:
+		return
+	if %Camera3D.global_position.distance_to(crop.global_position) > 4.5:
+		return
+	crop.harvested = true
+	sync_harvest.rpc(crop_path)
+
+@rpc("authority", "call_local")
+func sync_harvest(crop_path: NodePath) -> void:
+	var crop = get_tree().current_scene.get_node_or_null(crop_path)
+	if not crop is Crop:
+		return
+	var crop_result = crop.result.instantiate()
+	crop_result.name = "harvest_" + str(crop_path).md5_text().substr(0, 8)
+	var crop_position = crop.global_position
+	get_tree().current_scene.add_child(crop_result)
+	crop_result.global_position = crop_position
+	crop.harvested = true
+	crop.queue_free()
+	_do_pickup(get_parent().name, crop_result.get_path())
 
 func _interact():
 	tools[active_tool].use()
@@ -136,12 +162,12 @@ func get_drop_position(player: Node3D):
 	#find ground
 	var space = player.get_world_3d().direct_space_state
 	var ray = PhysicsRayQueryParameters3D.create(
-		drop_pos + Vector3(0, 2, 0),
-		drop_pos + Vector3(0, -5, 0),
+		drop_pos + Vector3(0, 5, 0),
+		drop_pos + Vector3(0, -10, 0),
 		4
 	)
 	ray.exclude = [player.get_rid()]
 	var result = space.intersect_ray(ray)
 	if result:
 		return result.position + Vector3(0, 0.3, 0)
-	return drop_pos
+	return player.global_position + Vector3(0, 0.5, 0)
