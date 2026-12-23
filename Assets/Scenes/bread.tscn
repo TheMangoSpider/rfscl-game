@@ -1,32 +1,28 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dwlck3edi38vm"]
 
-[ext_resource type="Script" path="res://Assets/Scripts/pickupable.gd" id="1_pickupable"]
-
-[sub_resource type="StandardMaterial3D" id="BreadMaterial"]
-albedo_color = Color(0.72, 0.43, 0.19, 1)
-
-[sub_resource type="BoxMesh" id="BreadMesh"]
-material = SubResource("BreadMaterial")
-size = Vector3(0.75, 0.3, 0.5)
+[ext_resource type="Script" uid="uid://baeufsp5ebopn" path="res://Assets/Scripts/pickupable.gd" id="1_pickupable"]
+[ext_resource type="Material" uid="uid://ccykm1lqse14j" path="res://Assets/Materials/bread.tres" id="2_t6df1"]
 
 [sub_resource type="BoxShape3D" id="BreadShape"]
 size = Vector3(0.75, 0.3, 0.5)
 
-[node name="Bread" type="RigidBody3D"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_uwc6k"]
+material = ExtResource("2_t6df1")
+
+[node name="Bread" type="RigidBody3D" unique_id=120824814]
 collision_mask = 5
 script = ExtResource("1_pickupable")
 item_name = "Bread"
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.15, 0)
-mesh = SubResource("BreadMesh")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.15, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1425985199]
 shape = SubResource("BreadShape")
 
-[node name="Label3D" type="Label3D" parent="."]
-position = Vector3(0, 0.55, 0)
+[node name="Label3D" type="Label3D" parent="." unique_id=122493610]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 visible = false
 billboard = 1
 text = "E"
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1541867431]
+transform = Transform3D(-1.46730885e-08, -0.3203026, 0, 0.33568114, -1.4000872e-08, 0, 0, 0, 0.38792586, 0, 0, 0)
+mesh = SubResource("CylinderMesh_uwc6k")

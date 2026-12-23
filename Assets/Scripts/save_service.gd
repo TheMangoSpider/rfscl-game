@@ -123,46 +123,124 @@ func _read_save_file(path: String) -> Variant:
 			json.get_error_message()
 		])
 		return null
-	if not _is_valid_save_data(json.data):
-		push_error("Save file '%s' has an unsupported or invalid structure." % path)
+	var save_data: Variant = _normalize_save_data(json.data)
+	var validation_error := _get_save_validation_error(save_data)
+	if not validation_error.is_empty():
+		push_error("Save file '%s' is invalid: %s" % [path, validation_error])
 		return null
-	return json.data
+	return save_data
+
+func _normalize_save_data(data: Variant) -> Variant:
+	if typeof(data) != TYPE_DICTIONARY:
+		return data
+
+	var normalized: Dictionary = data.duplicate(true)
+	_normalize_integer_field(normalized, "schema_version")
+	_normalize_integer_field(normalized, "shared_money")
+	if typeof(normalized.get("players")) != TYPE_DICTIONARY:
+		return normalized
+
+	for player_profile in normalized["players"].values():
+		if typeof(player_profile) != TYPE_DICTIONARY:
+			continue
+		var skill_profiles = player_profile.get("skill_profiles")
+		if typeof(skill_profiles) != TYPE_DICTIONARY:
+			continue
+		for skill_profile in skill_profiles.values():
+			if typeof(skill_profile) == TYPE_DICTIONARY:
+				_normalize_integer_field(skill_profile, "skill_points")
+	return normalized
+
+func _normalize_integer_field(data: Dictionary, key: String) -> void:
+	var value = data.get(key)
+	if typeof(value) == TYPE_FLOAT and value == floorf(value):
+		data[key] = int(value)
 
 func _is_valid_save_data(data: Variant) -> bool:
-	if typeof(data) != TYPE_DICTIONARY:
-		return false
-	if typeof(data.get("schema_version")) != TYPE_INT or data["schema_version"] != SAVE_VERSION:
-		return false
-	if typeof(data.get("shared_money")) != TYPE_INT or data["shared_money"] < 0:
-		return false
-	if typeof(data.get("players")) != TYPE_DICTIONARY:
-		return false
-	if not _is_json_compatible(data["players"]):
-		return false
-	for profile_id in data["players"]:
-		if typeof(profile_id) != TYPE_STRING or not is_valid_profile_id(profile_id):
-			return false
-		var profile = data["players"][profile_id]
-		if not _is_valid_player_profile(profile):
-			return false
-	if typeof(data.get("shop_state")) != TYPE_DICTIONARY:
-		return false
-	return _is_json_compatible(data["shop_state"])
+	return _get_save_validation_error(data).is_empty()
 
-func _is_valid_player_profile(profile: Variant) -> bool:
+func _get_save_validation_error(data: Variant) -> String:
+	if typeof(data) != TYPE_DICTIONARY:
+		return "root value must be an object."
+	if typeof(data.get("schema_version")) != TYPE_INT:
+		return "'schema_version' must be an integer."
+	if data["schema_version"] != SAVE_VERSION:
+		return "unsupported schema version %s (expected %d)." % [
+			str(data["schema_version"]),
+			SAVE_VERSION
+		]
+	if typeof(data.get("shared_money")) != TYPE_INT:
+		return "'shared_money' must be an integer."
+	if data["shared_money"] < 0:
+		return "'shared_money' cannot be negative."
+	if typeof(data.get("players")) != TYPE_DICTIONARY:
+		return "'players' must be an object."
+	var players_error := _get_json_compatibility_error(data["players"], "players")
+	if not players_error.is_empty():
+		return players_error
+	for profile_id in data["players"]:
+		if typeof(profile_id) != TYPE_STRING:
+			return "player profile keys must be strings."
+		if not is_valid_profile_id(profile_id):
+			return "player profile key must be 32 hexadecimal characters."
+		var profile = data["players"][profile_id]
+		var profile_error := _get_player_profile_validation_error(profile)
+		if not profile_error.is_empty():
+			return "players.<profile>.%s" % profile_error
+	if typeof(data.get("shop_state")) != TYPE_DICTIONARY:
+		return "'shop_state' must be an object."
+	return _get_json_compatibility_error(data["shop_state"], "shop_state")
+
+func _get_player_profile_validation_error(profile: Variant) -> String:
 	if typeof(profile) != TYPE_DICTIONARY:
-		return false
+		return "must be an object."
 	if not VALID_CLASSES.has(profile.get("selected_class", "")):
-		return false
+		return "'selected_class' must be a supported class."
 	if typeof(profile.get("skill_profiles")) != TYPE_DICTIONARY:
-		return false
+		return "'skill_profiles' must be an object."
 	for class_name_str in profile["skill_profiles"]:
 		if not VALID_CLASSES.has(class_name_str):
-			return false
+			return "skill_profiles contains an unsupported class."
 		var skill_profile = profile["skill_profiles"][class_name_str]
-		if typeof(skill_profile) != TYPE_DICTIONARY or not is_valid_class_profile(skill_profile):
-			return false
-	return true
+		if typeof(skill_profile) != TYPE_DICTIONARY:
+			return "skill_profiles.%s must be an object." % class_name_str
+		if typeof(skill_profile.get("skill_points")) != TYPE_INT:
+			return "skill_profiles.%s.skill_points must be an integer." % class_name_str
+		if skill_profile["skill_points"] < 0:
+			return "skill_profiles.%s.skill_points cannot be negative." % class_name_str
+		if typeof(skill_profile.get("unlocked_skill_paths")) != TYPE_ARRAY:
+			return "skill_profiles.%s.unlocked_skill_paths must be an array." % class_name_str
+		for skill_path in skill_profile["unlocked_skill_paths"]:
+			if typeof(skill_path) != TYPE_STRING:
+				return "skill_profiles.%s.unlocked_skill_paths must contain only strings." % class_name_str
+	return ""
+
+func _get_json_compatibility_error(value: Variant, path: String) -> String:
+	match typeof(value):
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING:
+			return ""
+		TYPE_ARRAY:
+			for index in value.size():
+				var array_item_error := _get_json_compatibility_error(
+					value[index],
+					"%s[%d]" % [path, index]
+				)
+				if not array_item_error.is_empty():
+					return array_item_error
+			return ""
+		TYPE_DICTIONARY:
+			for key in value:
+				if typeof(key) != TYPE_STRING:
+					return "%s contains a non-string object key." % path
+				var dictionary_item_error := _get_json_compatibility_error(
+					value[key],
+					"%s.%s" % [path, key]
+				)
+				if not dictionary_item_error.is_empty():
+					return dictionary_item_error
+			return ""
+		_:
+			return "%s contains a value of unsupported type %d." % [path, typeof(value)]
 
 func _is_json_compatible(value: Variant) -> bool:
 	match typeof(value):

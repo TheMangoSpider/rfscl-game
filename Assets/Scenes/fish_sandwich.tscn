@@ -1,47 +1,44 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://p5blyvnlfm57"]
 
-[ext_resource type="Script" path="res://Assets/Scripts/pickupable.gd" id="1_pickupable"]
-
-[sub_resource type="StandardMaterial3D" id="BreadMaterial"]
-albedo_color = Color(0.72, 0.43, 0.19, 1)
-
-[sub_resource type="StandardMaterial3D" id="FishMaterial"]
-albedo_color = Color(0.34, 0.27, 0.16, 1)
-
-[sub_resource type="BoxMesh" id="BreadMesh"]
-material = SubResource("BreadMaterial")
-size = Vector3(0.7, 0.16, 0.45)
-
-[sub_resource type="BoxMesh" id="FishMesh"]
-material = SubResource("FishMaterial")
-size = Vector3(0.55, 0.16, 0.38)
+[ext_resource type="Script" uid="uid://baeufsp5ebopn" path="res://Assets/Scripts/pickupable.gd" id="1_pickupable"]
+[ext_resource type="Material" uid="uid://ccykm1lqse14j" path="res://Assets/Materials/bread.tres" id="2_t43l4"]
 
 [sub_resource type="BoxShape3D" id="SandwichShape"]
 size = Vector3(0.7, 0.4, 0.45)
 
-[node name="FishSandwich" type="RigidBody3D"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_uwc6k"]
+material = ExtResource("2_t43l4")
+height = 0.6889038
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v40rj"]
+albedo_color = Color(1, 0.5176471, 0.61960787, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_uwc6k"]
+material = SubResource("StandardMaterial3D_v40rj")
+size = Vector3(0.53289795, 0.088256836, 0.37454224)
+
+[node name="FishSandwich" type="RigidBody3D" unique_id=1597625529]
 collision_mask = 5
 script = ExtResource("1_pickupable")
 item_name = "Fish Sandwich"
 
-[node name="BottomBread" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.08, 0)
-mesh = SubResource("BreadMesh")
-
-[node name="Fish" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.24, 0)
-mesh = SubResource("FishMesh")
-
-[node name="TopBread" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.4, 0)
-mesh = SubResource("BreadMesh")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.24, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1824785650]
 shape = SubResource("SandwichShape")
 
-[node name="Label3D" type="Label3D" parent="."]
-position = Vector3(0, 0.75, 0)
+[node name="Label3D" type="Label3D" parent="." unique_id=166407857]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
 visible = false
 billboard = 1
 text = "E"
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1229497050]
+transform = Transform3D(0.64971817, 0, 0, 0, 0.09039903, 0, 0, 0, 0.4278288, 0, -0.05926091, 0)
+mesh = SubResource("CylinderMesh_uwc6k")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=1678959375]
+transform = Transform3D(0.64971817, 0, 0, 0, 0.09039903, 0, 0, 0, 0.4278288, 0, 0.10447411, 0)
+mesh = SubResource("CylinderMesh_uwc6k")
+
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="." unique_id=990734753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.018436536, 0.022450022, 0.0018998384)
+mesh = SubResource("BoxMesh_uwc6k")

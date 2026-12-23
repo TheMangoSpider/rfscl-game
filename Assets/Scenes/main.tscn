@@ -63,7 +63,6 @@ metadata/_custom_type_script = "uid://b3yr5h34wxyx4"
 script = ExtResource("1_4357x")
 player_scene = ExtResource("3_5080c")
 customer_scene = ExtResource("20_cun2r")
-customer_item_pool = Array[String](["Fish Sandwich"])
 customer_spawn_points = Array[Vector3]([Vector3(-4.8562655, 3.2699194, -12.847491)])
 
 [node name="Environment" type="Node3D" parent="." unique_id=1826780119]
@@ -73,8 +72,8 @@ environment = SubResource("Environment_pyxgo")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="Environment" unique_id=642336567]
 transform = Transform3D(-0.8660239, -0.43301567, 0.2500004, 0, 0.49999797, 0.86602616, -0.50000304, 0.7499993, -0.43301004, -22, 101, 4)
-light_energy = 0.4
 light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 0.4
 light_angular_distance = 1.5
 shadow_enabled = true
 
@@ -103,6 +102,42 @@ transform = Transform3D(268.35822, 0, 0, 0, 57.94575, 0, 0, 0, 407.9344, 0.06385
 
 [node name="Fish" parent="." unique_id=525937421 instance=ExtResource("7_cm4kb")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51.651566, -7.439433, -6.2350316)
+swim_speed = 5.0
+dodge_speed = 30.0
+acceleration = 40.0
+school_radius = 20.0
+evasion_skill = 1.0
+keep_away_distance = 9.0
+flee_speed = 50.0
+flee_acceleration = 100.0
+health = 1
+drop = ExtResource("7_qscjt")
+toolType = SubResource("Resource_ccmul")
+
+[node name="Fish2" parent="." unique_id=1772585252 instance=ExtResource("7_cm4kb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54.251568, -7.639433, -5.035032)
+swim_speed = 5.0
+dodge_speed = 30.0
+acceleration = 40.0
+school_radius = 20.0
+evasion_skill = 1.0
+keep_away_distance = 9.0
+flee_speed = 50.0
+flee_acceleration = 100.0
+health = 1
+drop = ExtResource("7_qscjt")
+toolType = SubResource("Resource_ccmul")
+
+[node name="Fish3" parent="." unique_id=248312752 instance=ExtResource("7_cm4kb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.451565, -7.239433, -7.4350314)
+swim_speed = 5.0
+dodge_speed = 30.0
+acceleration = 40.0
+school_radius = 20.0
+evasion_skill = 1.0
+keep_away_distance = 9.0
+flee_speed = 50.0
+flee_acceleration = 100.0
 health = 1
 drop = ExtResource("7_qscjt")
 toolType = SubResource("Resource_ccmul")
@@ -163,16 +198,17 @@ offset_bottom = 23.0
 grow_horizontal = 0
 text = "Money: 0"
 
-[node name="MoneyNeededLabel" type="Label" parent="Control"]
+[node name="MoneyNeededLabel" type="Label" parent="Control" unique_id=1954933944]
 unique_name_in_owner = true
+layout_mode = 0
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -150.0
 offset_top = 12.0
 offset_right = 150.0
 offset_bottom = 38.0
-horizontal_alignment = 1
 text = "Money needed $1"
+horizontal_alignment = 1
 
 [node name="TimeLabel" type="Label" parent="Control" unique_id=798686805]
 unique_name_in_owner = true
@@ -184,7 +220,7 @@ offset_left = -40.0
 offset_bottom = 23.0
 grow_horizontal = 0
 
-[node name="OrdersLabel" type="RichTextLabel" parent="Control"]
+[node name="OrdersLabel" type="RichTextLabel" parent="Control" unique_id=2120231299]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(240, 0)
 layout_mode = 1
@@ -198,6 +234,6 @@ offset_bottom = 220.0
 grow_horizontal = 0
 mouse_filter = 2
 bbcode_enabled = true
+text = "Active Orders:"
 fit_content = true
 scroll_active = false
-text = "Active Orders:"

@@ -5,15 +5,43 @@
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_i71vw"]
 
+[sub_resource type="SphereShape3D" id="SphereShape3D_ThreatDetector"]
+radius = 14.0
+
 [sub_resource type="SphereMesh" id="SphereMesh_mg12h"]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_Fish"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:rotation")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:linear_velocity")
+properties/2/spawn = true
+properties/2/replication_mode = 1
 
 [node name="Fish" type="RigidBody3D" unique_id=525937421]
 gravity_scale = 0.0
+axis_lock_linear_y = true
+groups = ["Fish"]
 script = ExtResource("1_mg12h")
 fish_drop = ExtResource("2_a3qdy")
+evasion_skill = 0.15
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=507093455]
 shape = SubResource("SphereShape3D_i71vw")
 
+[node name="ThreatDetector" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 10
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ThreatDetector"]
+shape = SubResource("SphereShape3D_ThreatDetector")
+
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1488575072]
 mesh = SubResource("SphereMesh_mg12h")
+
+[node name="StateSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_Fish")
